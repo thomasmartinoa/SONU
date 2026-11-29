@@ -7,6 +7,7 @@ import). If the daemon isn't running, or the request needs something only the fu
 
 from __future__ import annotations
 
+import difflib
 import json
 import os
 import shutil
@@ -38,6 +39,21 @@ _COMMANDS = {
     "browser",
     "on",
     "off",
+}
+# What each command group does (checked against the real CLI in the tests): `sonu setting preset` is a typo
+# for `sonu settings preset`, not a request to plan.
+_SUBCOMMANDS = {
+    "settings": {"key", "list", "models", "preset", "providers", "set"},
+    "config": {"init", "path", "show"},
+    "memory": {"forget", "list"},
+    "conversations": {"forget", "list"},
+    "audit": {"path", "tail", "verify"},
+    "desktop": {"events", "monitors", "windows", "workspaces"},
+    "daemon": {"install", "run", "status", "uninstall"},
+    "voice": {"bench", "check", "setup", "status", "test", "train-wake"},
+    "journal": {"forget", "path", "pause", "resume", "show"},
+    "mcp": {"check", "serve", "setup", "tools"},
+    "browser": {"host", "install", "status", "uninstall"},
 }
 _FLAGS = {"--dry-run", "--json", "--notify", "-v", "-vv", "-vvv", "--verbose"}
 _COLOURS = {
@@ -89,6 +105,28 @@ def parse(argv: list[str]) -> dict[str, Any] | None:
         options["confirm"] = "terminal" if sys.stdin.isatty() else "gui"
     options["text"] = " ".join(words)
     return options
+
+
+def _singular(word: str) -> str:
+    return word[:-3] + "y" if word.endswith("ies") else word.rstrip("s")
+
+
+def mistyped_command(words: list[str]) -> str | None:
+    """`sonu setting preset` → "sonu settings preset": the first word is a near miss of a command group
+    (setting, memories, journals) and the second is one of that group's own subcommands. Found on real
+    hardware: it went to the planner as a request. Everyday sentences ("setting up my editor") don't match:
+    the second word must be a subcommand, so a request is never taken for a typo."""
+    if len(words) < 2 or words[0] in _COMMANDS:
+        return None
+    first = words[0].lower()
+    for group, subcommands in _SUBCOMMANDS.items():
+        near = (
+            _singular(first) == _singular(group)
+            or difflib.SequenceMatcher(None, first, group).ratio() >= 0.85
+        )
+        if near and words[1].lower() in subcommands:
+            return f"sonu {group} {' '.join(words[1:])}"
+    return None
 
 
 class Notice:
@@ -195,6 +233,11 @@ def try_run(argv: list[str], out: TextIO = sys.stdout, notice: Notice | None = N
         return None
     if notice is None and options["type"] == "listen" and not out.isatty():
         notice = Notice()  # started from the SONU key: show it on the desktop
+    if options["type"] == "request" and (meant := mistyped_command(options["text"].split())) is not None:
+        print(
+            f"✖ That isn't a command — did you mean `{meant}`? (Nothing was sent to SONU.)", file=sys.stderr
+        )
+        return 2
     path = socket_path()
     if not path.exists():
         return None
