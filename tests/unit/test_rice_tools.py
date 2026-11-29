@@ -209,3 +209,71 @@ async def test_next_wallpaper_when_the_theme_has_one(rig: Rig) -> None:
         "instead"
     ]
     assert not any(call[:2] == ("orrery-wall", "next") for call in rig.system.calls)
+
+
+@pytest.mark.parametrize(
+    ("request_text", "asked"),
+    [
+        ("switch to the tokyo night theme", "tokyo night"),
+        ("use the dracula theme", "dracula"),
+        ("set my theme to catppuccin", "catppuccin"),
+        ("change the theme to nord", "nord"),
+        ("switch to the next theme", None),
+        ("next theme please", None),
+        ("try another theme", None),
+        ("switch to a dark theme", None),
+        ("change my wallpaper", None),
+    ],
+)
+def test_asked_theme(request_text: str, asked: str | None) -> None:
+    from sonu.tools.rice_tools import asked_theme
+
+    assert asked_theme(request_text) == asked
+
+
+@pytest.mark.anyio
+async def test_a_theme_that_does_not_exist_is_said_not_cycled_to_the_next(rig: Rig) -> None:
+    # found on real hardware: the rice has no "tokyo night" any more and SONU switched to the next theme
+    before = rig.system.theme
+    report = await rig.run("switch to the dracula theme", ("desktop.theme", {"action": "next"}))
+    assert report.status == "failed" and "There's no theme like 'dracula'" in report.lines()[0]
+    assert rig.system.theme == before
+    report = await rig.run("switch to the catppuccin theme", ("desktop.theme", {"action": "next"}))
+    assert rig.system.theme == "catppuccin-mocha" and report.status == "done"  # a part of a name finds it
+    await rig.run("try another theme", ("desktop.theme", {"action": "next"}))
+    assert rig.system.theme != "catppuccin-mocha"  # no name: really the next one
+
+
+@pytest.mark.anyio
+async def test_change_my_wallpaper_offers_the_other_wallpapers_when_the_theme_has_one(rig: Rig) -> None:
+    # found on real hardware: every theme has one picture, so "change my wallpaper" had nothing to cycle
+    # to and could only say so. The rice's other themes' pictures (and ~/Pictures/Wallpapers) are offered.
+    config = rig.home / ".config" / "orrery"
+    (config / "current" / "theme" / "backgrounds" / "2-creation-of-adam.png").unlink()
+    (config / "themes" / "zenith" / "backgrounds").mkdir(parents=True)
+    (config / "themes" / "zenith" / "backgrounds" / "1-white-ridge-fog.jpg").write_bytes(b"jpg")
+    (rig.home / "Pictures" / "Wallpapers").mkdir()
+    (rig.home / "Pictures" / "Wallpapers" / "green.jpg").write_bytes(b"jpg")
+    asked: list[str] = []
+
+    async def pick_second(confirm_request: ConfirmRequest) -> bool:
+        return True
+
+    engine = Engine(
+        planner=ScriptedPlanner(
+            {"change my wallpaper": steps_plan(("desktop.wallpaper", {"action": "next"}))}
+        ),
+        registry=ToolRegistry(),
+        ctx=rig.ctx,
+        policy=Policy("confirm-risky"),
+    )
+
+    async def choose(choices: Any) -> str | None:
+        asked.append(", ".join(option.label for option in choices.options))
+        return str(next(option.value for option in choices.options if option.label == "green"))
+
+    report = await engine.run("change my wallpaper", confirm=pick_second, choose=choose)
+    assert asked == ["1-white-ridge-fog, green"]
+    assert report.status == "done", report.lines()
+    assert rig.system.wallpaper == str(rig.home / "Pictures" / "Wallpapers" / "green.jpg")
+    assert "beach" not in asked[0]  # the rest of ~/Pictures isn't offered
