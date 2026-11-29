@@ -123,6 +123,7 @@ class ModelParts:
     planner_model: str  # what the CLI shows
     writer: PromptWriter
     reader: ScreenReader
+    scans: ScreenReader  # always the model on this laptop: a scanned document is the user's (D115)
     pages: PageReader  # the local model, or the cloud when "reading" is allowed (D71, D94)
     replies: TextModel  # the reply writer's model: local, or the cloud when "replies" is allowed (D94)
 
@@ -211,7 +212,8 @@ def model_parts(
         if cloud_allowed(settings, "replies")
         else local_text
     )
-    return ModelParts(planner, local, shown, PromptWriter(writer), reader, pages, replies)
+    scans = ScreenReader(local_text, settings.ollama.host)
+    return ModelParts(planner, local, shown, PromptWriter(writer), reader, scans, pages, replies)
 
 
 def provider_for(settings: Settings, name: str) -> Provider:
@@ -301,6 +303,7 @@ async def build_runtime(
         await client.aclose()
         raise
     ctx.writer, ctx.reader, ctx.pages = parts.writer, parts.reader, parts.pages
+    ctx.scans = parts.scans
     conversation, responder = assistant_parts(settings, paths, client, memory=memory, model=parts.replies)
     registry = ToolRegistry()
     servers = await outside_tools(settings, registry) if outside else None

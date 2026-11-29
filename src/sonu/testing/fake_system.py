@@ -59,6 +59,7 @@ ALL_PROGRAMS = frozenset(
         "coredumpctl",
         "journalctl",
         "pdftotext",
+        "pdftoppm",
         "soffice",
     }
 )
@@ -85,6 +86,7 @@ class FakeSystem:
     gpu_apps: list[tuple[str, int]] = field(default_factory=lambda: [("/usr/bin/ollama", 3600)])
     signals: list[tuple[int, int]] = field(default_factory=list)  # (pid, signal) asked to quit
     office_profiles: list[str] = field(default_factory=list)  # LibreOffice profiles SONU used (D82)
+    scanned: list[tuple[str, int]] = field(default_factory=list)  # (PDF, pages) rendered as pictures (D115)
     proc: Path | None = None  # the fake /proc a quit process disappears from
     stubborn: set[int] = field(default_factory=set)
     speaker: float = 0.5
@@ -899,6 +901,15 @@ class FakeSystem:
     def _pdftotext(self, args: list[str]) -> tuple[int, str, str]:
         """A fake PDF is its text (D82): "converted" as it is."""
         return 0, Path(args[-2]).read_text(), ""
+
+    def _pdftoppm(self, args: list[str]) -> tuple[int, str, str]:
+        """A fake scanned PDF (D115): one picture a page for the pages asked, ``pdftoppm``'s way of naming."""
+        last = int(args[args.index("-l") + 1])
+        prefix = Path(args[-1])
+        for number in range(1, last + 1):
+            Path(f"{prefix}-{number}.png").write_bytes(PNG)
+        self.scanned.append((Path(args[-2]).name, last))
+        return 0, "", ""
 
     def _soffice(self, args: list[str]) -> tuple[int, str, str]:
         """LibreOffice's conversion to text (D82): a fake document is its text, written like LibreOffice does

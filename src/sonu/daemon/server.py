@@ -1028,6 +1028,7 @@ class Daemon:
             notifications=self.notifications,
             writer=self.models.writer,
             reader=self.models.reader,
+            scans=self.models.scans,
             pages=self.models.pages,
         )
         conversation, responder = assistant_parts(

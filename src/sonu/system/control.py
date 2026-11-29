@@ -1027,6 +1027,20 @@ class SystemControl:
             return text.lstrip("\ufeff")[:max_chars]  # LibreOffice starts its text with a byte-order mark
         return None
 
+    async def scanned_pages(self, path: Path, scratch: Path, pages: int, dpi: int = 110) -> list[bytes]:
+        """The first ``pages`` pages of a PDF as pictures (``pdftoppm``, in ``scratch``, deleted): a scan has
+        no text for ``pdftotext``, so a vision model reads the pictures instead."""
+        await asyncio.to_thread(scratch.mkdir, mode=0o700, parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as folder:
+            out = Path(folder)
+            await self._run(
+                "pdftoppm", "-png", "-r", str(dpi), "-f", "1", "-l", str(pages), str(path), str(out / "page"),
+                timeout_s=60.0,
+            )  # fmt: skip
+            return await asyncio.to_thread(
+                lambda: [file.read_bytes() for file in sorted(out.glob("page*.png"))]
+            )
+
     # ------------------------------------------------------------------ power mode (powerprofilesctl)
     async def power_mode(self) -> str:
         return (await self._run("powerprofilesctl", "get")).stdout.strip()
