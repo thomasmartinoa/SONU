@@ -84,8 +84,9 @@ The other ✖ from the test page, grouped. Each becomes a regression test ("foun
 - **Documents:** summaries "good but not perfect", big PDFs don't work; **scanned PDFs** (a photo of a mark
   list) can't be read → read them with OCR or a vision model.
 - **Research:** "find out how kestrels hunt and summarise it" sometimes opened a YouTube search instead
-  (sometimes worked on the second try). "look up hyprland plugins on github" opened it but said it couldn't
-  confirm.
+  (sometimes worked on the second try) ✅ (D116). "look up hyprland plugins on github" opened it but said it
+  couldn't confirm — the page title never showed (30 s wait, a background tab?); needs the browser extension
+  (below) to check the page, not fixed.
 - **Browser actions** (extension): explain the selected text, scroll ("already at the bottom" when it wasn't),
   click a link, type into a search box — none worked. Check the extension is installed and connected first.
 - **Music:** "play my music" opened random YouTube (once it played the local songs); "next song" and "what's

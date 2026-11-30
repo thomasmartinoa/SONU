@@ -805,6 +805,16 @@ async def test_search_goes_to_the_site_the_user_named(harness: Harness) -> None:
 
 
 @pytest.mark.anyio
+async def test_a_site_the_user_never_named_is_not_searched(harness: Harness) -> None:
+    # Found on the laptop: "find out how kestrels hunt" opened a YouTube search nobody asked for.
+    request = "look up how kestrels hunt"
+    plans = {request: steps_plan(("web.search", {"query": "how kestrels hunt", "site": "youtube"}))}
+    await harness.engine(plans).run(request, confirm=Confirmations(False))
+    assert "youtube" not in harness.fake.launched[-1][-1]
+    assert "how+kestrels+hunt" in harness.fake.launched[-1][-1]
+
+
+@pytest.mark.anyio
 async def test_a_web_search_goes_to_the_site_the_user_named(harness: Harness) -> None:
     """Found in the evals (v38): "search for username thomasmartinoa in github" was planned as a web search
     for "username thomasmartinoa github"."""
