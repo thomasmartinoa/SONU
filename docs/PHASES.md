@@ -72,7 +72,7 @@ The other ✖ from the test page, grouped. Each becomes a regression test ("foun
 
 - **Windows:** ✅ (D112) "move this window to workspace 2" moved it but didn't follow it there; "what's open?" lists every
   workspace even when asked about the current one.
-- **The rice:** "switch to the tokyo night theme" cycles themes instead of choosing that one; "change my
+- **The rice:** ✅ (D113) "switch to the tokyo night theme" cycles themes instead of choosing that one; "change my
   wallpaper" does nothing (read the rice's real Quickshell IPC names first).
 - **The laptop:** ✅ (checked 2026-11-14) "why is my fan so loud?" names busy programs but not the temperature and fan speed (the
   "slow" answer already has them).

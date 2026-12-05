@@ -751,6 +751,25 @@ class SystemControl:
         except OSError:
             return []
 
+    def other_wallpapers(self, excluding: list[Path] | None = None) -> list[Path]:
+        """Wallpapers to offer when the current theme has only one: every theme's backgrounds and the user's
+        ``~/Pictures/Wallpapers`` — never the rest of ~/Pictures (screenshots)."""
+        folders = [*sorted((self.rice_folder() / "themes").glob("*/backgrounds"))]
+        folders += [self.home / "Pictures" / name for name in ("Wallpapers", "wallpapers")]
+        skip = {p.name for p in excluding or []}
+        found: dict[str, Path] = {}
+        for folder in folders:
+            try:
+                images = sorted(
+                    p for p in folder.iterdir() if p.suffix.lower() in IMAGE_SUFFIXES and p.is_file()
+                )
+            except OSError:
+                continue
+            for image in images:
+                if image.name not in skip:
+                    found.setdefault(image.name, image)
+        return list(found.values())
+
     async def wallpaper(self) -> Path | None:
         current = (await self._run(self.rice_program("wallpaper"), "current")).stdout.strip()
         return Path(current) if current else None

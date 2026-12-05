@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import os
+import re
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Literal, cast
@@ -87,6 +88,32 @@ def named_theme(request: str, themes: list[Theme]) -> Theme | None:
     return best[0] if len(best) == 1 else None
 
 
+_WORD = r"[a-z0-9]+"
+_ASKED_THEME = (
+    re.compile(
+        rf"\b(?:to|use|set|try|apply|on)\s+(?:the\s+|my\s+|a\s+)?((?:{_WORD}\s+){{0,2}}{_WORD})\s+(?:theme|scheme)\b"
+    ),
+    re.compile(rf"\b(?:theme|scheme)\s+(?:to|called|named)\s+(?:the\s+)?((?:{_WORD}\s+){{0,2}}{_WORD})\b"),
+)
+# Words that make "the next theme", not a theme's name.
+_NOT_A_NAME = {
+    "next", "previous", "last", "other", "another", "different", "new", "random", "same", "current", "old",
+    "light", "dark", "nice", "cool", "pretty", "better", "my", "the", "a", "an", "please", "now",
+}  # fmt: skip
+
+
+def asked_theme(request: str) -> str | None:
+    """The name the user's words give a theme ("switch to the tokyo night theme" → "tokyo night"), if they
+    gave one — whether or not such a theme exists. None for "next theme", "another theme", "dark theme"."""
+    words = normalize(request)
+    for pattern in _ASKED_THEME:
+        if (found := pattern.search(words)) is not None:
+            name = [word for word in found.group(1).split() if word not in _NOT_A_NAME]
+            if name:
+                return " ".join(name)
+    return None
+
+
 # ---------------------------------------------------------------------------- desktop.theme
 class ThemeArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -120,6 +147,10 @@ class DesktopTheme(Tool):
         current = next((t for t in themes if t.current), None)
         if a.action == "next" and (named := named_theme(ctx.request_text, themes)) is not None:
             return Prepared(f"Switch the theme to {named.id}", ("set", named.id, current))
+        if a.action == "next" and (asked := asked_theme(ctx.request_text)) is not None:
+            # Found on real hardware: "switch to the tokyo night theme" cycled to the next theme (there is
+            # no such theme any more). The user named one, so find it — or say there isn't one — never cycle.
+            a = a.model_copy(update={"action": "set", "name": asked})
         if a.action == "next":
             return Prepared("Switch to the next theme", ("next", None, current))
         if a.action in ("light", "dark"):
@@ -220,6 +251,21 @@ class Wallpaper(Tool):
             # Found on real hardware: the Eclipse theme has one picture — "next" changed nothing and
             # SONU only said "still 1-mountain.png".
             if len(ours := ctx.system.theme_backgrounds()) == 1:
+                # Offer the rice's other wallpapers (and ~/Pictures/Wallpapers), to pick by voice or button.
+                others = ctx.system.other_wallpapers(ours)
+                if choice is not None and (picked := next((p for p in others if str(p) == choice), None)):
+                    return Prepared(f"Set the wallpaper to {picked.name}", picked)
+                if choice is None and others:
+                    shown = others[:MAX_CHOICES]
+                    question = (
+                        f"This theme has one wallpaper. Which other: {', '.join(p.stem for p in shown)}?"
+                    )
+                    return ToolOutcome(
+                        StepStatus.NEEDS_INPUT,
+                        f"this theme has only one wallpaper ({ours[0].name})",
+                        question=question,
+                        choices=Choices("Which wallpaper?", tuple(Choice(p.stem, str(p)) for p in shown)),
+                    )
                 return ToolOutcome(
                     StepStatus.FAILED,
                     f"This theme has only one wallpaper ({ours[0].name}) — name a picture from ~/Pictures "
