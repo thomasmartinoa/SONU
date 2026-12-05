@@ -446,6 +446,7 @@ wrote, switch it to Sonnet, merge the PR on GitHub, install software, and screen
 | #130 | open | **Hyprland 0.57.2**: with no special workspace open it sends `specialWorkspace` without an `id`, so every request failed with "unexpected shape for 'monitors': Field required"; an id-less special workspace now reads as none (found on real hardware) |
 | #135 | open | Phase 2, last part: **a second opinion on a name nothing matched** (D111, opt-in `[voice] second_opinion`). When a spoken request's first step fails because a name matched nothing (`apps.launch`, `dev.terminal`), the same recording (in memory only) goes to Gemini 3.5 Transcribe with the app-name hint, D107's sound matching runs on what it heard, and the request is tried once more if the words differ; audited, never folder names, never "Hey Sonu", choices or passwords (T71). Not yet tried on real hardware (see TRY) |
 | #136 | open | Phase 3, windows (D112): "what's open on this workspace?" lists only that workspace; "move this window to N" follows the window (checked), unless "stay" / "in the background"; moving another window by name stays quiet. The fan question already answers with temperature and RPM (checked on the laptop) |
+| #131 | open | Phase 3, the laptop: the GPU line said "GPU: unknown" because the NVIDIA driver now prints the temperature as a decimal (`42.09`); each number is read as a decimal and shown whole (found on real hardware) |
 
 ### Found on real hardware → fixed
 

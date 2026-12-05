@@ -868,7 +868,11 @@ class SystemControl:
             )
         )
         try:
-            util, temp, used, total = (int(v.strip()) for v in result.stdout.splitlines()[0].split(","))
+            # Found on real hardware: newer drivers print the temperature as "42.09", and the whole line was
+            # "unknown". Read each number as a decimal, show it whole.
+            util, temp, used, total = (
+                round(float(v.strip())) for v in result.stdout.splitlines()[0].split(",")
+            )
         except (ValueError, IndexError):
             return None
         return util, temp, used, total
