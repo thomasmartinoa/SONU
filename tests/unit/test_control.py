@@ -102,3 +102,15 @@ def test_the_command_opens_one_window(tmp_path: Path) -> None:
         assert open_control(runtime, env) is False  # already open: not a second window
     finally:
         os.kill(pid, 15)
+
+
+@pytest.mark.anyio
+async def test_the_gpu_line_reads_a_decimal_temperature() -> None:
+    # found on real hardware: the driver prints "3, 42.09, 1, 8192" and SONU said "GPU: unknown"
+    fake = FakeSystem()
+    fake.gpu_line = "3, 42.09, 1, 8192"
+    assert await SystemControl(fake).gpu() == (3, 42, 1, 8192)
+    fake.gpu_line = "12, 55, 4143, 8192"  # the older whole-number form
+    assert await SystemControl(fake).gpu() == (12, 55, 4143, 8192)
+    fake.gpu_line = "[N/A], [N/A], 1, 8192"  # a GPU that reports nothing is still unknown
+    assert await SystemControl(fake).gpu() is None

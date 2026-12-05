@@ -344,6 +344,10 @@ class WebSearch(Tool):
             # Found in the evals (v38): "search for username thomasmartinoa in github" was planned as a web
             # search for "username thomasmartinoa github". The one site the user's words name is searched.
             site_key = named[0]
+        if site_key != "web" and site_key not in sites_named_in(ctx.request_text):
+            # Found on the laptop: "find out how kestrels hunt" went to a YouTube search the user never asked
+            # for. A site is searched only when the user's words name it; otherwise the usual search engine.
+            site_key = "web"
         words = query.split()
         if site_key != "web" and len(words) > 1:  # "… github" at the end of a GitHub search is the site
             site_words = {*SITES[site_key].words, normalize(SITES[site_key].name)}

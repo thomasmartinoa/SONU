@@ -1049,7 +1049,9 @@ class LLMPlanner:
                         kind=parsed.kind,
                         message=parsed.message.strip(),
                         steps=_once(
-                            PlannedStep(_install_not_check(step.tool, said), step.args)
+                            _research_not_search(
+                                PlannedStep(_install_not_check(step.tool, said), step.args), said
+                            )
                             for step in parsed.steps[:MAX_STEPS]
                         ),
                         unsupported=_clean(parsed.unsupported),
@@ -1086,6 +1088,15 @@ def _install_not_check(tool: str, said: str) -> str:
     if tool == "packages.check" and _INSTALL_WORDS.search(said) and not _IS_INSTALLED.search(said):
         return "packages.install"
     return tool
+
+
+def _research_not_search(step: PlannedStep, said: str) -> PlannedStep:
+    """Found on the laptop: "find out how kestrels hunt and summarise it" was planned as a YouTube search
+    even after being told twice (it worked on the next try). A request for the answer that names no site is
+    web.research: the same query, no site, no browser."""
+    if step.tool == "web.search" and _ANSWER_ME.search(said) and not sites_named_in(said):
+        return PlannedStep("web.research", {"query": step.args.get("query", "")})
+    return step
 
 
 # Where a request has several parts: "make a folder …, open Claude Code there and tell it …".

@@ -702,6 +702,25 @@ async def test_asking_to_install_is_not_planned_as_a_question() -> None:
 
 
 @pytest.mark.anyio
+async def test_find_out_is_research_not_a_youtube_search() -> None:
+    """Found on real hardware: "find out how kestrels hunt and summarise it" was planned as a YouTube search
+    twice in a row (and as research on another try)."""
+    wrong = {
+        "kind": "steps",
+        "message": "",
+        "steps": [{"tool": "web.search", "args": {"query": "how kestrels hunt", "site": "youtube"}}],
+    }
+    request = "find out how kestrels hunt and summarise it"
+    plan = await make_planner(fake_with(wrong, wrong)).plan(request, SNAPSHOT, REGISTRY)
+    assert [(s.tool, s.args) for s in plan.steps] == [("web.research", {"query": "how kestrels hunt"})]
+    # A site the user named is still searched there.
+    named = await make_planner(fake_with(wrong, wrong)).plan(
+        "find out how kestrels hunt on youtube", SNAPSHOT, REGISTRY
+    )
+    assert [s.tool for s in named.steps] == ["web.search"]
+
+
+@pytest.mark.anyio
 async def test_a_question_about_installed_stays_a_check() -> None:
     plan = await make_planner(fake_with(_plan_of("packages.check", name="yay"))).plan(
         "Is yay installed?", SNAPSHOT, REGISTRY
