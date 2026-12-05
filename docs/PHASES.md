@@ -51,7 +51,7 @@ measuring, not by patching words: `sonu voice bench` records the owner once (~70
 their way of talking, free speech), keeps the recordings on the laptop, and scores every candidate — local
 Whisper turbo / large-v3, Parakeet, the 2B leaderboard models, an Indian-English Whisper fine-tune; Sarvam
 Saaras v4 and Gemini 3.5 Transcribe in the cloud — on *key words right*, answers right, word error rate, time and
-cost (✅ #112: the bench is built; ✅ #114: the owner's results — Sarvam 80 % key words, Whisper turbo 69 %, Gemini 3.5 Transcribe best at names but ~4 s; **local Whisper stays the default**, [D106](DECISIONS.md)). ✅ #115: a heard name is matched by sound to the apps and projects that exist (Whisper turbo 69 % → 76 % key words, D107). ✅ #121: a misheard single word no longer offers a package by its description ("Cozy" → dunesh). ✅ #118: "is yay installed?" answered (`packages.check`). ✅ #116: a workspace number heard as a word is the number ("in night" → 9, "in fire" → 5; turbo → 79 %, D108). Next: Gemini 3.5 Transcribe as a second opinion for an unknown name. ✅ #122: choosing from a list by voice (D109). ✅ #123: the bench scores the choice SONU would make (turbo 83 %). Then: installs (the package name chosen by voice), the test-page section. The
+cost (✅ #112: the bench is built; ✅ #114: the owner's results — Sarvam 80 % key words, Whisper turbo 69 %, Gemini 3.5 Transcribe best at names but ~4 s; **local Whisper stays the default**, [D106](DECISIONS.md)). ✅ #115: a heard name is matched by sound to the apps and projects that exist (Whisper turbo 69 % → 76 % key words, D107). ✅ #121: a misheard single word no longer offers a package by its description ("Cozy" → dunesh). ✅ #118: "is yay installed?" answered (`packages.check`). ✅ #116: a workspace number heard as a word is the number ("in night" → 9, "in fire" → 5; turbo → 79 %, D108). ✅ Gemini 3.5 Transcribe as a second opinion when a name matched nothing (D111, opt-in). ✅ #122: choosing from a list by voice (D109). ✅ #123: the bench scores the choice SONU would make (turbo 83 %). Then: installs (the package name chosen by voice), the test-page section. The
 recordings become the test set for phase 7's model of the owner's voice.
 
 - **Sarvam hears requests, Kokoro speaks** (needs the key fix from phase 1). Check that "Hey Sonu", talking over
@@ -70,11 +70,11 @@ recordings become the test set for phase 7's model of the owner's voice.
 
 The other ✖ from the test page, grouped. Each becomes a regression test ("found on real hardware") and a fix.
 
-- **Windows:** "move this window to workspace 2" moved it but didn't follow it there; "what's open?" lists every
+- **Windows:** ✅ (D112) "move this window to workspace 2" moved it but didn't follow it there; "what's open?" lists every
   workspace even when asked about the current one.
 - **The rice:** "switch to the tokyo night theme" cycles themes instead of choosing that one; "change my
   wallpaper" does nothing (read the rice's real Quickshell IPC names first).
-- **The laptop:** "why is my fan so loud?" names busy programs but not the temperature and fan speed (the
+- **The laptop:** ✅ (checked 2026-11-14) "why is my fan so loud?" names busy programs but not the temperature and fan speed (the
   "slow" answer already has them).
 - **Files — search the whole PC,** not only home: mounted drives (`/mnt/storage`, Games, E_files…), asked first
   for folders outside home. "open claude code in sonu-test" opened the SONU project; another time it made a new
