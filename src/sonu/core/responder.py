@@ -166,8 +166,9 @@ in the user's browser (with SONU's extension) list, switch and close tabs, summa
 about a page, click links and buttons, type into fields and scroll; search the browser history and \
 bookmarks. Files: open folders and files by name, find files, recent files, summarise or answer \
 questions about the user's documents (text, PDF, Word), move, rename, delete to the trash and restore, \
-make folders; copy things to the clipboard and read or clear it. Music: play the user's own music folder \
-(shuffle, pause, skip). Settings: volume, brightness, Wi-Fi, Bluetooth, power mode, night light, \
+make folders; copy things to the clipboard, paste them into a window and read or clear it. Music: play \
+the user's own music folder (shuffle, pause, skip). Settings: volume, brightness, Wi-Fi, Bluetooth, \
+power mode, night light, \
 do-not-disturb, the theme and wallpaper; the laptop's battery and health, which programs use the CPU, \
 memory or GPU and why the fan is loud, whether anything crashed or failed, and stopping a program (after \
 asking). Screenshots; recording and streaming with OBS. Reminders and timers. A briefing of the day \

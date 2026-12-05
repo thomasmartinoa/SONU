@@ -664,8 +664,38 @@ def test_copying_a_path_is_one_copy_step() -> None:
 
 def test_copying_a_path_then_doing_more() -> None:
     found = _plan(("files.find", {"name": "parking notes"}))
-    [problem] = _problems(found, REGISTRY, "copy the path of parking notes then paste it in somewhere")
-    assert '"name": "parking notes"' in problem
+    problems = _problems(found, REGISTRY, "copy the path of parking notes then paste it in somewhere")
+    assert any('"name": "parking notes"' in problem for problem in problems)
+    assert any("clipboard.paste" in problem for problem in problems)  # and the paste is its own step
+
+
+@pytest.mark.anyio
+async def test_paste_it_is_clipboard_paste_not_typing() -> None:
+    """Found on real hardware: "copy the path of dev_works then paste it in kitty" was planned as keystrokes
+    of the path (refused: not the user's words) or a second copy, and reported as pasted — nine tries."""
+    typed = {
+        "kind": "steps",
+        "message": "",
+        "steps": [
+            {"tool": "clipboard.copy", "args": {"what": "path", "name": "dev_works"}},
+            {"tool": "clipboard.read", "args": {}},
+            {"tool": "screen.type", "args": {"text": "/home/user/dev_works"}},
+        ],
+    }
+    request = "copy the path of dev_works then paste it in kitty"
+    plan = await make_planner(fake_with(typed, typed)).plan(request, SNAPSHOT, REGISTRY)
+    assert [(s.tool, s.args) for s in plan.steps] == [
+        ("clipboard.copy", {"what": "path", "name": "dev_works"}),
+        ("clipboard.paste", {"window": {"app": "kitty"}}),
+    ]
+    plan = await make_planner(fake_with(typed, typed)).plan(
+        "copy the path of dev_works and paste it somewhere", SNAPSHOT, REGISTRY
+    )
+    assert plan.steps[-1].tool == "clipboard.paste" and plan.steps[-1].args == {}
+    # No copy planned: nothing to fix up here (the repair message asks the model for the paste step).
+    alone = {"kind": "steps", "message": "", "steps": [{"tool": "clipboard.read", "args": {}}]}
+    plan = await make_planner(fake_with(alone, alone)).plan("paste it in kitty", SNAPSHOT, REGISTRY)
+    assert [s.tool for s in plan.steps] == ["clipboard.read"]
 
 
 def test_typing_into_your_terminal_is_screen_type() -> None:

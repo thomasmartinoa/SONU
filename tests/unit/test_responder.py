@@ -308,6 +308,7 @@ _SAID = {
     "browser.tabs": "list, switch",
     "clipboard.clear": "clear it",
     "clipboard.copy": "copy things to the clipboard",
+    "clipboard.paste": "paste them into a window",
     "clipboard.read": "read or clear",
     "desktop.describe": "apps and windows",
     "desktop.shell": "night light",

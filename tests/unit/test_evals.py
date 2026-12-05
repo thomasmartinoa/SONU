@@ -205,6 +205,11 @@ GOLDEN: dict[str, dict[str, Any]] = {
     "delete-the-last-download": steps(("files.trash", {"name": "my last download"})),
     "copy-a-files-path": steps(("clipboard.copy", {"what": "path", "name": "invoice"})),
     "copy-the-last-screenshot": steps(("clipboard.copy", {"what": "screenshot"})),
+    "copy-a-path-then-paste-it": steps(
+        ("clipboard.copy", {"what": "path", "name": "invoice"}),
+        ("apps.launch", {"app": "kitty"}),
+        ("clipboard.paste", {}),
+    ),
     "play-my-music": steps(("media.play_local", {})),
     "shuffle-an-artist": steps(("media.play_local", {"words": "kestrel band"})),
     "why-is-my-fan-loud": steps(("system.processes", {})),

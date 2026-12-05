@@ -336,7 +336,9 @@ words ("my last download"). "What's playing?" is system.status with what ["media
 wallpaper is desktop.wallpaper ("change my wallpaper" is next); "which theme / wallpaper?" is \
 system.status with what ["theme"] or ["wallpaper"]. "What's on my clipboard?" is clipboard.read. "Copy …" \
 is clipboard.copy: what "path" for the path of a file (name = their words), "file" for a picture or text \
-file, "screenshot" for the last screenshot, "link" for this page's link, "text" for their own words.
+file, "screenshot" for the last screenshot, "link" for this page's link, "text" for their own words. \
+"… then paste it (in kitty)" is a next step, clipboard.paste (window = the app they named, else none) — \
+never screen.type.
 - "What's using my CPU / memory / GPU?", "why is my fan loud / my laptop hot or slow?" is system.processes \
 (by cpu, memory or gpu); "did anything crash? / any errors?" is system.problems; "kill / force quit / stop \
 <program>" is system.stop_program (closing an app's window is windows.close; stopping music or a recording \
@@ -518,6 +520,10 @@ _COPY_PATH = (
         r"\bcopy (?:the )?(?:path|location|full path) (?:of|to) (?:my |the )?(?P<name>[\w .'-]+?)"
         r"\s*(?:$|,|\s(?:and|then)\s)"
     )
+)
+_PASTE_IT = re.compile(
+    r"\bpaste\b(?: (?:it|that|them|this|the (?:path|link|text)))?"
+    r"(?: (?:in|into|to|on) (?:my |the |this )?(?P<app>[a-z][\w.-]*))?"
 )
 _TYPE_IN_TERMINAL = re.compile(
     r"\btype (?P<text>.+?) (?:in|into|on) (?:my |the |this )?(?P<app>terminal|kitty|foot|alacritty|wezterm)\b"
@@ -880,6 +886,13 @@ def _problems(plan: _PlanModel, registry: ToolRegistry, request: str) -> list[st
             {"tool": "clipboard.copy", "args": {"what": "path", "name": copying.group("name")}}
         )
         problems.append(f"copying a file's path is one step that finds the file itself — plan {wanted}")
+    # Found on the laptop: "copy the path of dev_works then paste it in kitty" was planned with screen.type
+    # (refused: not the user's words) or a second copy, and reported as pasted. Pasting is clipboard.paste.
+    if _PASTE_IT.search(said) and "clipboard.paste" not in {step.tool for step in plan.steps}:
+        problems.append(
+            "pasting what was copied is clipboard.paste (window = the app they named), after "
+            "clipboard.copy — not screen.type or another copy"
+        )
     # Found on the laptop: "open another browser" was asked "which browser?", and "open one another browser in
     # workspace 2" moved the open one. "Another / a new / one more" is a new window of that app.
     if _ANOTHER.search(said):
@@ -1048,9 +1061,12 @@ class LLMPlanner:
                     return Plan(
                         kind=parsed.kind,
                         message=parsed.message.strip(),
-                        steps=_once(
-                            PlannedStep(_install_not_check(step.tool, said), step.args)
-                            for step in parsed.steps[:MAX_STEPS]
+                        steps=_pasting(
+                            _once(
+                                PlannedStep(_install_not_check(step.tool, said), step.args)
+                                for step in parsed.steps[:MAX_STEPS]
+                            ),
+                            said,
                         ),
                         unsupported=_clean(parsed.unsupported),
                         model=self.model.name,
@@ -1068,6 +1084,26 @@ class LLMPlanner:
                 ),
             ]
         raise PlanningError(f"the planner model ({self.model.name}) gave no usable plan: {last_problem}")
+
+
+def _pasting(steps: tuple[PlannedStep, ...], said: str) -> tuple[PlannedStep, ...]:
+    """Found on the laptop: "copy the path of dev_works then paste it in kitty" was planned as keystrokes of
+    the path (refused: not the user's words) or as a second copy, then reported as pasted — across nine tries.
+    After a copy, "paste it" is clipboard.paste into the app the user named; what the model planned for the
+    paste (typing, reading the clipboard, copying again) is replaced by it."""
+    asked = _PASTE_IT.search(said)
+    tools = {step.tool for step in steps}
+    if not asked or "clipboard.copy" not in tools or "clipboard.paste" in tools:
+        return steps
+    copy_at = max(i for i, step in enumerate(steps) if step.tool == "clipboard.copy")
+    kept = [
+        step
+        for i, step in enumerate(steps)
+        if i <= copy_at or step.tool not in ("screen.type", "clipboard.read", "clipboard.copy")
+    ]
+    app = asked.group("app")
+    window = {"app": app} if app and app not in ("it", "somewhere", "there", "here") else {}
+    return (*kept, PlannedStep("clipboard.paste", {"window": window} if window else {}))
 
 
 def _once(steps: Iterable[PlannedStep]) -> tuple[PlannedStep, ...]:

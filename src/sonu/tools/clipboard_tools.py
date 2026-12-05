@@ -16,6 +16,8 @@ from typing import Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from sonu.desktop.hyprland.errors import HyprlandError
+from sonu.desktop.hyprland.models import Window
 from sonu.system.commands import CommandError, ProgramMissing
 from sonu.tools.base import Effect, Prepared, Risk, StepStatus, Tool, ToolOutcome
 from sonu.tools.browser_tools import _closed, _in_front, _tabs
@@ -23,6 +25,8 @@ from sonu.tools.context import ToolContext
 from sonu.tools.file_change_tools import _ask, find_sources, protected
 from sonu.tools.file_tools import home_relative, newest_file
 from sonu.tools.grounding import not_own_words
+from sonu.tools.screen_tools import SETTLE_S, _picture, _show, sonus_own
+from sonu.tools.targets import WindowTarget, find_windows
 from sonu.verify.checks import Check
 from sonu.world.snapshot import WorldSnapshot
 
@@ -188,4 +192,101 @@ async def _file_contents(ctx: ToolContext, file: Path, label: str) -> Prepared |
     )
 
 
-CLIPBOARD_TOOLS: tuple[Tool, ...] = (CopyToClipboard(),)
+# ---------------------------------------------------------------------------- clipboard.paste
+# A terminal pastes with Ctrl+Shift+V (Ctrl+V is a control character there); everything else with Ctrl+V.
+_TERMINALS = frozenset(
+    {"kitty", "foot", "footclient", "alacritty", "wezterm", "org.wezfurlong.wezterm", "konsole", "xterm"}
+)
+
+
+class PasteArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    window: WindowTarget | None = Field(
+        default=None, description="the app's window to paste into; none: the focused one"
+    )
+
+
+class PasteClipboard(Tool):
+    name = "clipboard.paste"
+    description = (
+        "Paste what is on the clipboard into an app (the window the user names, else the focused one) with "
+        "its paste shortcut — after clipboard.copy: 'copy the path of X then paste it in kitty'. Never types "
+        "anything of its own and never presses Enter."
+    )
+    risk = Risk.HIGH  # keys go to wherever the focus is, with whatever was copied: always shown and asked
+    effects = frozenset({Effect.UI_INPUT})
+    Args = PasteArgs
+
+    async def prepare(
+        self, args: BaseModel, ctx: ToolContext, snapshot: WorldSnapshot, *, choice: str | None = None
+    ) -> Prepared | ToolOutcome:
+        a = cast(PasteArgs, args)
+        if not ctx.which("wtype"):
+            return ToolOutcome(StepStatus.FAILED, "wtype isn't installed (it presses the paste keys)")
+        opened = [w for a_ in reversed(ctx.task_windows) for w in snapshot.windows if w.address == a_]
+        into_new = a.window is None or (a.window.focused and not a.window.app)
+        if into_new and not opened and ctx.task_would_open:
+            # A dry run of "open kitty and paste it": the window this request would open, not the focused one.
+            return Prepared(f"Paste the clipboard into the window from “{ctx.task_would_open[-1]}”", None)
+        if opened and into_new:
+            window = opened[0]
+        else:
+            match = find_windows(a.window or WindowTarget(focused=True), snapshot, ctx)
+            if match.problem or not match.windows:
+                return ToolOutcome(
+                    StepStatus.FAILED, f"Can't paste there: {match.problem or 'no such window'}"
+                )
+            window = match.windows[0]
+        if refused := sonus_own(window):
+            return refused
+        return Prepared(
+            f"Paste the clipboard into {window.window_class}",
+            window,
+            spoken=f"paste what's copied into {window.window_class}",
+        )
+
+    async def execute(self, prepared: Prepared, ctx: ToolContext) -> ToolOutcome:
+        window = cast("Window", prepared.payload)
+        try:
+            text = await ctx.system.clipboard_text()
+        except (CommandError, ProgramMissing) as exc:
+            return ToolOutcome(StepStatus.FAILED, f"Couldn't read the clipboard: {exc}")
+        if not text:
+            return ToolOutcome(
+                StepStatus.FAILED, "There's nothing to paste — the clipboard is empty or isn't text"
+            )
+        shown = await _show(ctx, window)
+        if isinstance(shown, ToolOutcome):
+            return shown
+        keys: tuple[str, ...] = ("-M", "ctrl", "-k", "v", "-m", "ctrl")
+        if shown.window_class.lower() in _TERMINALS:
+            keys = ("-M", "ctrl", "-M", "shift", "-k", "v", "-m", "shift", "-m", "ctrl")
+        try:
+            await ctx.desktop.focus(shown)
+            snapshot = await ctx.desktop.snapshot()
+            # Keys go to the focused window: checked right before pressing them (D58).
+            if snapshot.active_address != shown.address:
+                return ToolOutcome(StepStatus.FAILED, f"{window.window_class} isn't focused — nothing pasted")
+            before = await _picture(ctx, shown)
+            pressed = await ctx.system.runner.run(("wtype", *keys), timeout_s=10.0)
+            if not pressed.ok:
+                raise CommandError(pressed.problem())
+            await asyncio.sleep(SETTLE_S)
+            after = await _picture(ctx, shown)
+        except (HyprlandError, CommandError, ProgramMissing, OSError) as exc:
+            return ToolOutcome(StepStatus.FAILED, f"Couldn't paste: {exc}")
+        check = Check("the window changed", after != before)
+        if not check.passed:
+            return ToolOutcome(
+                StepStatus.UNVERIFIED,
+                f"Pressed paste in {window.window_class}, but nothing changed on screen",
+                (check,),
+                private=True,
+            )
+        return ToolOutcome(
+            StepStatus.DONE, f"Pasted the clipboard into {window.window_class}", (check,), private=True
+        )
+
+
+CLIPBOARD_TOOLS: tuple[Tool, ...] = (CopyToClipboard(), PasteClipboard())
