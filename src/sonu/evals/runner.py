@@ -394,6 +394,8 @@ async def run_case(
                 (workdir / name).parent.mkdir(parents=True, exist_ok=True)
                 (workdir / name).write_bytes(b"x")
                 os.utime(workdir / name, (time.time() - 86400, time.time() - 86400))
+            # The fake PDF is its text (D82): one with a sentence in it, not a scan (D115)
+            (workdir / "Documents/invoice march.pdf").write_text("Invoice 42: 120 euros, due 31 March.")
             (workdir / NEWEST_DOWNLOAD).write_bytes(b"png")
             for name, text in PROJECT_FILES.items():
                 (workdir / name).parent.mkdir(parents=True, exist_ok=True)

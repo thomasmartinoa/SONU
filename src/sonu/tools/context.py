@@ -97,6 +97,8 @@ class ToolContext:
     writer: PromptWriter | None = None
     # Reads the screen with the local vision model (M6); None: not available.
     reader: ScreenReader | None = None
+    # Reads a scanned document's pages with the local vision model, never the cloud (D115); None: no.
+    scans: ScreenReader | None = None
     # Answers questions about a web page's text with the local model (D71); None: not available.
     pages: PageReader | None = None
     # A spoken request with "password by voice" on: says the prompt, returns what was said (never

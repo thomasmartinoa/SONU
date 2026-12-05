@@ -82,7 +82,7 @@ The other ✖ from the test page, grouped. Each becomes a regression test ("foun
   match, ask when unsure). "open my parking-notes" didn't work. "where is my invoice pdf?" found it but answered
   poorly and sometimes opened it in Chromium.
 - **Documents:** summaries "good but not perfect", big PDFs don't work; **scanned PDFs** (a photo of a mark
-  list) can't be read → read them with OCR or a vision model.
+  list) ✅ (D115) are read page by page by the local vision model (first 4 pages).
 - **Research:** "find out how kestrels hunt and summarise it" sometimes opened a YouTube search instead
   (sometimes worked on the second try). "look up hyprland plugins on github" opened it but said it couldn't
   confirm.

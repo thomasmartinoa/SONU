@@ -17,6 +17,7 @@ from typing import cast
 from pydantic import BaseModel, ConfigDict, Field
 
 from sonu.core.page_reader import PageReaderError
+from sonu.core.screen_reader import ScreenReaderError
 from sonu.system.commands import CommandError, ProgramMissing
 from sonu.system.control import OFFICE_SUFFIXES, TEXT_SUFFIXES
 from sonu.tools.base import Effect, Prepared, Risk, StepStatus, Tool, ToolOutcome
@@ -29,6 +30,8 @@ from sonu.verify.checks import Check
 from sonu.world.snapshot import WorldSnapshot
 
 MAX_FILE = 50_000_000  # bytes: bigger than this isn't a document to read out
+MAX_SCAN_PAGES = 4  # a scanned PDF: the local vision model reads this many pages (a few seconds each)
+SCAN_MIN_CHARS = 10  # a PDF with less text than this has none: it is a picture of a page
 
 
 class ReadArgs(BaseModel):
@@ -115,6 +118,12 @@ class ReadDocument(Tool):
             return ToolOutcome(StepStatus.FAILED, f"Couldn't read it: {exc}")
         except (CommandError, ProgramMissing, OSError) as exc:
             return ToolOutcome(StepStatus.FAILED, f"Couldn't get the text of '{path.name}': {exc}")
+        scanned_note = ""
+        if path.suffix.lower() == ".pdf" and len((text or "").strip()) < SCAN_MIN_CHARS:
+            # A scan (a photo of a mark list): no text, so the local vision model reads the pages (D115).
+            text, scanned_note, problem = await _read_scan(path, ctx)
+            if problem is not None:
+                return problem
         if not text or not text.strip():
             return ToolOutcome(
                 StepStatus.FAILED, f"'{path.name}' has no text SONU can read (a scanned page is a picture)"
@@ -127,10 +136,44 @@ class ReadDocument(Tool):
             return ToolOutcome(StepStatus.FAILED, f"Couldn't read it: {exc}")
         if partial:
             answer += " (SONU read the start of a long document.)"
+        answer += scanned_note
         # The user's document, through the local model: for their eyes and ears only.
         return ToolOutcome(
             StepStatus.DONE, answer, (Check(f"the local model read {label}", True),), private=True
         )
+
+
+async def _read_scan(path: Path, ctx: ToolContext) -> tuple[str, str, ToolOutcome | None]:
+    """The text of a scanned PDF, read page by page by the local vision model: (text, a note about how much
+    was read, or a failed outcome)."""
+    scans = ctx.scans
+    if scans is None or not ctx.system.available("pdftoppm"):
+        return (
+            "",
+            "",
+            ToolOutcome(
+                StepStatus.FAILED,
+                f"'{path.name}' is a scan (a picture of a page)"
+                + (" — pdftoppm isn't installed (sudo pacman -S poppler)" if scans else ""),
+            ),
+        )
+    try:
+        pictures = await ctx.system.scanned_pages(path, copies_folder().parent / "documents", MAX_SCAN_PAGES)
+        pages = [
+            await scans.transcribe(png, f"page {number} of the scanned document '{path.name}'")
+            for number, png in enumerate(pictures, 1)
+        ]
+    except ScreenReaderError as exc:
+        return "", "", ToolOutcome(StepStatus.FAILED, f"Couldn't read the scan: {exc}")
+    except (CommandError, ProgramMissing, OSError) as exc:
+        return "", "", ToolOutcome(StepStatus.FAILED, f"Couldn't read the pages of '{path.name}': {exc}")
+    text = "\n\n".join(f"[page {n}]\n{page}" for n, page in enumerate(pages, 1) if page.strip())
+    note = (
+        f" (A scan: SONU read the first {len(pictures)} pages with the local vision model.)"
+        if pictures
+        else ""
+    )
+    return text, note, None
 
 
 DOCUMENT_TOOLS: tuple[Tool, ...] = (ReadDocument(),)

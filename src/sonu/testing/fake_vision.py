@@ -12,10 +12,16 @@ class FakeScreenReader(ScreenReader):
         self, answer: str = "A terminal with a Python error: ModuleNotFoundError: No module named 'gi'."
     ) -> None:
         self.answer, self.questions = answer, []  # type: ignore[var-annotated]
+        self.pages: list[str] = []  # what a scanned page says, one per page, in turn (transcribe)
+        self.transcribed: list[tuple[int, str]] = []  # (picture bytes, what) of each page read
 
     async def read(self, png: bytes, question: str, what: str) -> str:
         self.questions.append((what, question))
         return self.answer
+
+    async def transcribe(self, png: bytes, what: str, max_tokens: int = 1500) -> str:
+        self.transcribed.append((len(png), what))
+        return self.pages.pop(0) if self.pages else ""
 
     async def locate(self, png: bytes, target: str) -> tuple[float, float] | None:
         """Nothing found by looking (found by `sonu eval`: the real one's checks crashed on this stand-in)."""
