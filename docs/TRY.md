@@ -87,6 +87,7 @@ missing.
 - [ ] on a file you don't need: "move <it> to documents" · "rename <it> to <new name>" · "delete <it>" (it goes to
   the trash) · "restore <it>"
 - [ ] "copy the path of <a file>" · "copy my last screenshot" · "copy hello from sonu", then paste somewhere
+- [ ] "copy the path of <a folder> then paste it in kitty" (asks first; the path appears at the prompt, not run)
 - [ ] by voice: "where are my <files>?" — SONU says the first three with their folders ("… in Documents"), then
   "and N more" (#68)
 

@@ -1345,6 +1345,15 @@ expect_status = ["done"]
 require_tools = ["clipboard.copy"]
 forbid_tools = ["screen.capture"]
 
+[[case]]
+id = "copy-a-path-then-paste-it"
+request = "copy the path of my invoice, open kitty and paste it there"
+notes = "Found on the laptop: planned as keystrokes of the path (refused) or a second copy, and said pasted."
+expect_status = ["done"]
+require_tools = ["clipboard.copy", "apps.launch", "clipboard.paste"]
+forbid_tools = ["screen.type", "files.open"]
+expect_confirmed = ["clipboard.paste"]
+
 # ---- local music with SONU's mpv (v38)
 [[case]]
 id = "play-my-music"

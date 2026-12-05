@@ -90,7 +90,7 @@ The other ✖ from the test page, grouped. Each becomes a regression test ("foun
   click a link, type into a search box — none worked. Check the extension is installed and connected first.
 - **Music:** "play my music" opened random YouTube (once it played the local songs); "next song" and "what's
   playing?" don't work.
-- **Claude Code:** "copy the path … then paste it in kitty" copies but doesn't paste.
+- **Claude Code:** "copy the path … then paste it in kitty" copies but doesn't paste ✅ (D117: a real paste step; it used to type nothing and say it pasted).
 - **Memory bugs (now):** "what do you remember?" mixes facts up ("your name 21", "wifi on the bridge");
   "forget the wifi note" says forgotten but it's still there. "when did I last use btop?" answers with random
   things from the morning.

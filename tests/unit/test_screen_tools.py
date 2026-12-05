@@ -406,6 +406,59 @@ async def test_a_dry_run_names_the_window_an_earlier_step_would_open(rig: Rig) -
     assert rig.system.typed == []
 
 
+async def paste_into(
+    rig: Rig, request: str, *, approve: bool = True, **window: Any
+) -> tuple[TaskReport, list[Any]]:
+    asked: list[Any] = []
+
+    async def confirm(request_: Any) -> bool:
+        asked.append(request_)
+        return approve
+
+    steps = (("clipboard.paste", {"window": window} if window else {}),)
+    engine = Engine(
+        planner=ScriptedPlanner({request: steps_plan(*steps)}),
+        registry=ToolRegistry(),
+        ctx=rig.ctx,
+        policy=Policy("confirm-risky"),
+    )
+    return await engine.run(request, confirm=confirm), asked
+
+
+@pytest.mark.anyio
+async def test_paste_presses_the_terminals_paste_keys(rig: Rig) -> None:
+    # Found on real hardware: "copy the path of dev_works then paste it in kitty" copied, then typed nothing
+    # (no paste step existed) and still said it pasted.
+    rig.system.clipboard_text = "/home/user/dev_works"
+    report, [asked] = await paste_into(rig, "paste it in kitty", app="kitty")
+    assert asked.risk.value == "high" and asked.description == "Paste the clipboard into kitty"
+    assert report.status == "done", lines(report)
+    assert rig.system.typed == [
+        "-M ctrl -M shift -k v -m shift -m ctrl"
+    ]  # a terminal pastes with Ctrl+Shift+V
+    assert "dev_works" not in " ".join(lines(report))  # what was copied is private
+
+
+@pytest.mark.anyio
+async def test_paste_into_another_app_uses_ctrl_v(rig: Rig) -> None:
+    rig.system.clipboard_text = "hello"
+    zen = next(w for w in rig.fake.windows if w["class"] == "zen")
+    rig.fake.active_address = zen["address"]
+    report, _ = await paste_into(rig, "paste it", focused=True)
+    assert report.status == "done", lines(report)
+    assert rig.system.typed == ["-M ctrl -k v -m ctrl"]
+
+
+@pytest.mark.anyio
+async def test_nothing_to_paste_or_not_approved_presses_nothing(rig: Rig) -> None:
+    report, _ = await paste_into(rig, "paste it in kitty", app="kitty")  # nothing copied
+    assert report.status == "failed" and rig.system.typed == []
+    assert "nothing to paste" in lines(report)[0]
+    rig.system.clipboard_text = "x"
+    report, _ = await paste_into(rig, "paste it in kitty", approve=False, app="kitty")
+    assert report.status == "declined" and rig.system.typed == []
+
+
 @pytest.mark.anyio
 async def test_the_app_the_user_named_when_the_plan_named_no_window(rig: Rig) -> None:
     # Found in the evals (twice, after prompt changes): "what is open in zen?" was planned with no window,
